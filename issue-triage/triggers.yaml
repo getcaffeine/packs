@@ -1,0 +1,23 @@
+# ~/.caffeine/triggers.yaml for this example. Check it with `caffeine-event check`.
+max_parallel: 1
+triggers:
+  # Polled every 5 minutes through the GitHub API (GH_TOKEN, GITHUB_TOKEN or your gh login).
+  - name: new-issues
+    pipeline: issue-triage
+    targets: [project]
+    on: github.issue
+    repo: owner/name
+    # Not the issues the team opens itself.
+    filter: '!(payload.author_association in ["OWNER", "MEMBER", "COLLABORATOR"])'
+
+  # The same, received as a GitHub webhook instead (Settings → Webhooks, content type JSON,
+  # the "Issues" event, the secret in $GITHUB_HOOK_SECRET). Behind a reverse proxy or a tunnel.
+  # - name: new-issues-hook
+  #   pipeline: issue-triage
+  #   targets: [project]
+  #   on: github.issue
+  #   repo: owner/name
+  #   webhook: true
+  #   path: /hooks/github
+  #   secret_env: GITHUB_HOOK_SECRET
+# listen: 127.0.0.1:8787

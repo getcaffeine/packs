@@ -1,0 +1,48 @@
+# Installs every pack in a throwaway home and checks that its pipelines load. No agent, no cost.
+name: validate
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  CAFFEINE_VERSION: 1.7.0
+  CAFFEINE_SHA256: a6c3659c66a5f1bb558fc0b8ddd4df456c7aa7ccddf72b2d023fec2a35b0ba7d
+
+jobs:
+  packs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Install caffeine (pinned version and checksum)
+        run: |
+          archive=caffeine-$CAFFEINE_VERSION-x86_64-unknown-linux-musl.tar.gz
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/$archive" "https://pkg.getcaffeine.dev/bin/$archive"
+          echo "$CAFFEINE_SHA256  $RUNNER_TEMP/$archive" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP/bin"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - name: Install every pack and load its pipelines
+        run: |
+          export CAFFEINE_HOME="$RUNNER_TEMP/home"
+          mkdir -p "$CAFFEINE_HOME/skills/team-techdoc"
+          touch "$CAFFEINE_HOME/.notelemetry"
+          caffeine init
+          # techdoc needs a skill this repository does not ship: a stand-in lets its pipeline load.
+          printf -- '---\nname: team-techdoc\ndescription: Stand-in for CI.\n---\nStand-in.\n' \
+            > "$CAFFEINE_HOME/skills/team-techdoc/SKILL.md"
+          for pack in */pack.yaml; do
+            caffeine pack add "$PWD" --subdir "${pack%/pack.yaml}" --yes
+          done
+          for pack in */pack.yaml; do
+            test -d "$CAFFEINE_HOME/packs/${pack%/pack.yaml}"
+          done
+          caffeine graph --all > /dev/null     # exits 1 when a pipeline does not load

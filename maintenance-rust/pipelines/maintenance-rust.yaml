@@ -1,0 +1,48 @@
+# Keeps a Rust web app's dependencies up to date and free of known advisories, without
+# changing what the app does: the site must answer exactly as before.
+#
+# Target context (workspace.yaml):
+#   product_desc: "my personal site (Actix-web)"
+#   smoke_start: "cargo run -q --release"
+#   smoke_url: "http://127.0.0.1:8080"
+#   smoke_routes: "/ /blog /about"
+description: "Dependency and security updates for a Rust app, checked by build, tests and a smoke test"
+branch_prefix: caffeine/maint
+max_budget_usd: 3
+
+# Optional: run the build, the agent and its checks in a container instead of on your machine.
+# Build the image from this pack's Containerfile, declare it in config.yaml:
+#   sandboxes:
+#     rust: { engine: podman, image: caffeine-rust:1, env: [CLAUDE_CODE_OAUTH_TOKEN] }
+# then uncomment. The agent needs the model API and crates.io, so the container keeps the network
+# (`full`). A kubernetes sandbox does not fit: it runs every step in its pod, and the gate needs
+# the host (`caffeine pr` could run there, as the last step). In a pipeline that is all in a pod,
+# on a cluster with Cilium, `network: [crates, github]` keeps it to crates.io, GitHub and its model API.
+# sandbox: rust
+
+steps:
+  - name: 01-gate                 # nothing to update and no advisory: stop, free
+    run: caffeine gate cargo
+    sandbox: none                 # a gate reads your home: always on the host
+
+  - name: 02-smoke-before
+    run: caffeine check smoke --save --status-only --start "{{smoke_start}}" --url {{smoke_url}} --wait 300 {{smoke_routes}}
+    timeout: 900
+
+  - name: 03-update
+    prompt: prompts/maintenance-rust/update.md
+    model: cheap
+    fallback: smart               # a stronger model only when the checks fail
+    max_turns: 50
+    timeout: 2400
+    allowed_tools: [Read, Edit, Grep, Glob,
+                    "Bash(cargo update*)", "Bash(cargo build*)", "Bash(cargo check*)", "Bash(cargo test*)",
+                    "Bash(cargo audit*)", "Bash(cargo tree*)"]
+    verify: >-
+      caffeine scope Cargo.toml Cargo.lock '*/Cargo.toml' 'src/**' '*/src/**'
+      && cargo build --release -q && cargo test -q
+      && caffeine check smoke --status-only --start "{{smoke_start}}" --url {{smoke_url}} --wait 300 {{smoke_routes}}
+
+  - name: 99-pr                   # add --auto-merge once `caffeine stats` shows it is earned
+    run: caffeine pr
+    sandbox: none                 # pushes with your git and gh credentials: on the host

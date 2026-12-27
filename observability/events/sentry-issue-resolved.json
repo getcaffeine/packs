@@ -1,0 +1,19 @@
+{
+  "action": "resolved",
+  "installation": { "uuid": "00000000-0000-4000-8000-000000000001" },
+  "data": {
+    "issue": {
+      "id": "1170820242",
+      "shortId": "SHOP-1F",
+      "title": "ZeroDivisionError: division by zero",
+      "culprit": "app.payments.refund in compute_refund",
+      "level": "error",
+      "status": "resolved",
+      "substatus": null,
+      "url": "https://sentry.example.com/api/0/issues/1170820242/",
+      "web_url": "https://sentry.example.com/organizations/example-org/issues/1170820242/",
+      "project": { "id": "2", "name": "shop", "slug": "shop", "platform": "python" }
+    }
+  },
+  "actor": { "type": "user", "id": 1, "name": "Example User" }
+}

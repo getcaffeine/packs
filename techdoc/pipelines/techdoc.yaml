@@ -1,0 +1,115 @@
+# Writes or updates a project's technical documentation in docs/techdoc/ with the
+# `team-techdoc` skill, loaded from wska, and opens a pull request with it.
+#
+# Built to spend as little on agents as it can:
+# - scripts do what needs no judgment: the maintenance checks (02) and the repository facts
+#   (03: components, dependencies, routes, env vars, CI, hooks), so agents read summaries
+#   instead of grepping;
+# - a plan (04) decides the components and which pages to regenerate: after the first run, only
+#   the components whose files changed since the docs' `techdoc_commit`;
+# - one agent per group of components (05: server, agent, cli…), writing only the pages to
+#   regenerate, each with a fresh context: the fixed cost of a new agent is paid per group, not
+#   per page, and no session grows to reread everything at every turn;
+# - pages have a target length: the essentials, not every item;
+# - the `mid` role (Sonnet) writes, the `cheap` one (Haiku) reviews; a blocking issue is fixed by
+#   `mid` and reviewed again (`fix:`), instead of throwing the whole run away;
+# - the gate ignores commits that only touch docs/.
+#
+# Needs, in config.yaml:
+#   skills: { resolver: wska }          # wska 0.21 or later (`wska resolve`)
+#   models: { mid: ..., cheap: ... }    # `caffeine init` writes both
+# Tools: python3 3.11+ and git; `task`, `trivy`, `cargo outdated` and `pnpm` when the project
+# has them (a missing one is graded "not found", it does not fail the run).
+#
+# Target context, all optional (task names separated by spaces, or "-" to run none), when the
+# defaults of checks/run_checks.py do not pick the right tasks:
+#   check_audit, check_api_docs, check_lint, check_test, check_deps
+#
+# A clone's mise.toml is not trusted by mise, so its tools (python3 included) would fail. The
+# checks already run the repo's own tasks, so every step trusts the clones caffeine makes.
+description: "Write or update docs/techdoc/ with the wska team-techdoc skill, as a pull request"
+branch_prefix: caffeine/techdoc
+max_budget_usd: 3                 # per agent step
+skills: [team-techdoc]           # every agent step gets the skill's rules and reads its files
+
+# The clone is deleted after each run: keep Rust builds between runs, per target.
+cache:
+  - name: cargo-target
+    dir: CARGO_TARGET_DIR
+    key: "{{os}}-{{arch}}-{{hash:Cargo.lock,rust-toolchain.toml,rust-toolchain}}"
+    restore: ["{{os}}-{{arch}}-"]
+
+steps:
+  - name: 01-gate                 # no new commit outside docs/ since the last run: stop, free
+    run: caffeine gate changed --cmd "git log -1 --format=%H -- . ':(exclude)docs'" --key code-head
+
+  - name: 02-checks               # the checks of the skill's checks.md, as a script
+    run: python3 {{pack}}/checks/run_checks.py .agent/checks
+    env: &checks
+      MISE_TRUSTED_CONFIG_PATHS: "{{home}}/app"
+      CHECK_TIMEOUT: "900"        # per command: a cold Rust build takes a while
+      CHECK_AUDIT: "{{check_audit}}"
+      CHECK_API_DOCS: "{{check_api_docs}}"
+      CHECK_LINT: "{{check_lint}}"
+      CHECK_TEST: "{{check_test}}"
+      CHECK_DEPS: "{{check_deps}}"
+    timeout: 5400
+    verify: test -s .agent/checks/INDEX.md
+
+  - name: 03-facts                # components, dependencies, routes, env vars, CI, hooks
+    run: python3 {{pack}}/checks/repo_facts.py .agent/facts
+    env: &mise { MISE_TRUSTED_CONFIG_PATHS: "{{home}}/app" }
+    verify: test -s .agent/facts/repo.md
+
+  - name: 04-plan                 # which pages exist, and which to regenerate
+    prompt: prompts/techdoc/plan.md
+    model: mid
+    max_turns: 25
+    timeout: 900
+    env: *mise
+    allowed_tools: [Read, Glob, Grep, Write]
+    verify: caffeine scope '.agent/**' && python3 {{pack}}/checks/plan_tool.py check
+
+  - name: 05-split                # one plan file per group, and `groups=` for the next step
+    run: python3 {{pack}}/checks/plan_tool.py split
+    env: *mise
+
+  - name: 05-group                # one agent per group with pages to regenerate
+    foreach: vars.groups
+    foreach_max: 20
+    prompt: prompts/techdoc/group.md
+    model: mid
+    max_turns: 80
+    timeout: 2400
+    continue_on_error: true       # the assembly reports a page that failed
+    env: *mise
+    allowed_tools: [Read, Write, Edit, Glob, Grep, "Bash(python3 *techdoc.py merge *)"]
+    verify: caffeine scope 'docs/techdoc/**' && python3 {{pack}}/checks/plan_tool.py written {{item}}
+
+  - name: 06-assemble             # overview, getting started, maintenance, meta.json, report
+    prompt: prompts/techdoc/assemble.md
+    model: mid
+    max_turns: 40
+    timeout: 1800
+    env: *mise
+    allowed_tools: [Read, Write, Edit, Glob, Grep,
+                    "Bash(python3 *techdoc.py merge *)", "Bash(python3 *techdoc.py check *)"]
+    verify: caffeine scope 'docs/techdoc/**' && python3 {{skill.team-techdoc}}/scripts/techdoc.py check docs/techdoc
+
+  - name: 07-review               # another model checks the pages against the code
+    review: prompts/techdoc/review.md
+    model: cheap
+    max_turns: 50                 # 20+ pages to check: the default 30 ends before the verdict
+    env: *mise
+    inputs: [.agent/checks/INDEX.md, .agent/facts/repo.md]
+    allowed_tools: [Read, Grep, Glob, Write]
+    fix:                          # a blocking issue: `mid` fixes it, then the review runs again
+      model: mid
+      prompt: prompts/techdoc/fix.md
+      rounds: 2
+      max_turns: 30
+      allowed_tools: [Read, Edit, Glob, Grep, "Bash(python3 *techdoc.py check *)"]
+      verify: caffeine scope 'docs/techdoc/**' && python3 {{skill.team-techdoc}}/scripts/techdoc.py check docs/techdoc
+
+  - name: 99-pr
+    run: caffeine pr

@@ -1,0 +1,4 @@
+name: maintenance-rust
+version: 1.0.0
+description: Dependency and security updates of a Rust web app, checked by build, tests and a smoke test
+keywords: [rust, cargo, dependencies, security]

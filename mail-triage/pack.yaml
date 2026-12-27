@@ -1,0 +1,4 @@
+name: mail-triage
+version: 1.0.0
+description: Sorts new emails and drafts replies through your claude.ai Gmail connector, never sends
+keywords: [email, gmail, triage, inbox]

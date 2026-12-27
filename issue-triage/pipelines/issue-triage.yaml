@@ -1,0 +1,31 @@
+# Triage a GitHub issue as soon as it is opened: the agent proposes labels and a first answer,
+# you approve them in the inbox, and the apply step posts them with `gh`. Nothing is posted
+# without you.
+#
+# Started by caffeine-event: copy triggers.yaml from this pack into ~/.caffeine/ (see
+# https://doc.getcaffeine.dev/docs/automation, Triggers). By hand: caffeine run issue-triage project --event issue.json
+#
+# Target (workspace.yaml): any target listing this pipeline, with `context: { github_repo: owner/name }`.
+# The apply step only ever acts on that repository, whatever the proposal says.
+description: "Propose labels and a first answer for a new GitHub issue; nothing is posted without you"
+actions: { allowed: [label, comment], max: 5 }
+
+steps:
+  # The issue is untrusted text: it goes to a file, never into a command or a template.
+  - name: 01-issue
+    run: |
+      test -f "$CAFFEINE_EVENT" || { echo "no event: run me from caffeine-event or with --event"; exit 1; }
+      jq -r '"Issue #\(.number): \(.title)\n\(.url)\n\n\(.payload.body // "(no description)")"' "$CAFFEINE_EVENT" > .agent/issue.md
+      gh label list -R "{{github_repo}}" --limit 100 --json name -q '.[].name' > .agent/labels.txt || : > .agent/labels.txt
+
+  - name: 02-triage
+    if: event.kind == "github.issue"
+    prompt: prompts/issue-triage/triage.md
+    model: cheap
+    max_turns: 10
+    allowed_tools: [Read, Write]
+    verify: caffeine check actions
+
+apply:
+  - name: apply
+    run: sh "{{pack}}/checks/apply.sh" "{{github_repo}}"

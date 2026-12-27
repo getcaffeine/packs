@@ -1,0 +1,4 @@
+name: observability
+version: 1.0.0
+description: Turns Sentry, Datadog, Grafana and Cloudflare alerts into a failing test, a fix and a pull request
+keywords: [sentry, datadog, grafana, cloudflare, alerts, webhooks]

@@ -1,0 +1,4 @@
+name: distill
+version: 1.0.0
+description: Turns the remarks that come back into lint rules, tests and scripts, each proven, as a pull request
+keywords: [lint, tests, feedback, review]

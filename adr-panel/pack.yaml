@@ -1,0 +1,4 @@
+name: adr-panel
+version: 1.0.0
+description: Writes an architecture decision record after a panel of three personas gave their opinion, as a pull request
+keywords: [adr, architecture, panel, personas]

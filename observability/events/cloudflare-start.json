@@ -1,0 +1,21 @@
+{
+  "name": "Workers errors on api-worker",
+  "text": "Your Worker api-worker throws exceptions on more than 5% of requests.",
+  "data": {
+    "episode": {
+      "id": "0b7c6a2e-1111-4a2b-8c3d-000000000042",
+      "summary": "Error: missing header x-tenant\n    at tenantOf (src/tenant.ts:12:11)\n    at handle (src/index.ts:30:20)",
+      "first_failed": "2026-12-14T09:00:00Z",
+      "first_fired": "2026-12-14T09:05:00Z",
+      "last_failed": "2026-12-14T09:04:30Z",
+      "resolved_at": null
+    }
+  },
+  "ts": 1797238800,
+  "account_id": "0123456789abcdef0123456789abcdef",
+  "policy_id": "11111111-2222-4333-8444-555555555555",
+  "policy_name": "Workers errors",
+  "alert_type": "workers_observability_alert",
+  "alert_correlation_id": "66666666-7777-4888-9999-000000000000",
+  "alert_event": "ALERT_STATE_EVENT_START"
+}

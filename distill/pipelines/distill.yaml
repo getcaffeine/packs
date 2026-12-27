@@ -1,0 +1,56 @@
+# Turns the remarks that keep coming back about the work done on a repository into checks that
+# run on their own: a lint rule, a type, a test, a script. Prose (a sentence in a prompt, a skill,
+# a reviewer's comment, your own feedback) costs tokens at every run and a model can ignore it; a
+# check costs nothing and cannot be ignored. This pipeline moves what it can from the first to the
+# second, and proves each move.
+#
+# Where the remarks come from (`caffeine remarks` shows them):
+# - `caffeine feedback <pipeline> "<why>"` and the reasons of `caffeine reject <id> "<why>"`;
+# - the issues the `review:` steps of the other pipelines on this target found.
+#
+# How a run goes:
+# - 01: free when fewer than 3 new remarks came in since the last successful run (`gate remarks`).
+#   It writes the last 90 days of them to .agent/REMARKS.json: a remark is seen coming back there.
+# - 02: one agent groups the remarks that say the same thing, keeps the groups that come back,
+#   and for each one writes the cheapest control that catches it, high in this order: the code
+#   itself, the types, the linter's config, a test, a script. For each control it also writes a
+#   patch that puts the defect back.
+# - verify: checks/proof.sh proves each control: it passes on the code as it is, and fails once
+#   the patch puts the defect back (a patch that touches the control itself is refused). Then the
+#   repository's own checks (`check_cmd`) must still pass.
+# - 03: a reviewer from another model checks each control against its remarks: does it catch what
+#   was remarked, and nothing that was fine?
+# - 99: a pull request; you merge it, or you say why not (`caffeine feedback distill …`).
+#
+# Target context (workspace.yaml):
+#   check_cmd: "cargo clippy --all-targets -- -D warnings && cargo test -q"   # the repository's own checks
+#
+# Add `distill` to the target's `pipelines:` next to the pipelines it learns from. It never
+# learns from its own remarks. Schedule it weekly: remarks need time to come back.
+description: "Turn the remarks that come back into lint rules, tests and scripts, each proven, as a pull request"
+branch_prefix: caffeine/distill
+max_budget_usd: 3
+
+steps:
+  - name: 01-gate                 # too few new remarks: stop, free
+    run: caffeine gate remarks --min 3 --days 90
+
+  - name: 02-distill
+    prompt: prompts/distill/distill.md
+    model: smart
+    max_turns: 80
+    timeout: 3600
+    allowed_tools: [Read, Edit, Write, Grep, Glob, Bash]   # it runs the repository's linters and tests
+    verify: sh {{pack}}/checks/proof.sh "{{check_cmd}}"
+
+  - name: 03-review               # another model: is each control right, and no wider than the remark?
+    review: prompts/distill/review.md
+    model: mid
+    inputs: [.agent/REMARKS.json, .agent/PROOF.md]
+
+  - name: 98-report               # the proof goes into the pull request's body
+    run: cat .agent/PROOF.md >> .agent/REPORT.md
+
+  - name: 99-pr
+    run: 'caffeine pr --title "distill: checks for the remarks that came back"'
+    sandbox: none

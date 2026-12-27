@@ -1,0 +1,4 @@
+name: issue-triage
+version: 1.0.0
+description: Proposes labels and a first answer for each new GitHub issue, posted once you approve
+keywords: [github, issues, triage, triggers]

@@ -1,0 +1,13 @@
+{
+  "id": "7381026455123459999",
+  "alert_id": "12345678",
+  "alert_cycle_key": "7381026455123456000",
+  "transition": "Recovered",
+  "priority": "P2",
+  "title": "[Recovered] Error rate on checkout",
+  "message": "Error rate back under the threshold.\n\n@webhook-caffeine",
+  "link": "https://app.datadoghq.example/monitors/12345678",
+  "tags": "env:production,service:checkout",
+  "hostname": "web-1",
+  "date": "1797241364000"
+}

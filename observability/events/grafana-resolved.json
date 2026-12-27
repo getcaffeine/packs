@@ -1,0 +1,31 @@
+{
+  "receiver": "caffeine",
+  "status": "resolved",
+  "orgId": 1,
+  "alerts": [
+    {
+      "status": "resolved",
+      "labels": { "alertname": "WorkerPanics", "grafana_folder": "Backend", "service": "importer" },
+      "annotations": { "summary": "The importer panics on some rows" },
+      "startsAt": "2026-12-14T09:10:00Z",
+      "endsAt": "2026-12-14T10:05:00Z",
+      "generatorURL": "https://grafana.example.com/alerting/grafana/d3f0a1b2/view",
+      "fingerprint": "c6eadffa33fcdf37",
+      "silenceURL": "https://grafana.example.com/alerting/silence/new?alertmanager=grafana",
+      "dashboardURL": "",
+      "panelURL": "",
+      "values": { "A": 0, "C": 0 },
+      "valueString": "[ var='A' labels={service=importer} value=0 ]"
+    }
+  ],
+  "groupLabels": { "alertname": "WorkerPanics" },
+  "commonLabels": { "alertname": "WorkerPanics", "grafana_folder": "Backend", "service": "importer" },
+  "commonAnnotations": { "summary": "The importer panics on some rows" },
+  "externalURL": "https://grafana.example.com/",
+  "version": "1",
+  "groupKey": "{}/{}:{alertname=\"WorkerPanics\"}",
+  "truncatedAlerts": 0,
+  "title": "[RESOLVED] WorkerPanics Backend (importer)",
+  "state": "ok",
+  "message": "**Resolved**\n"
+}

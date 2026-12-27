@@ -1,0 +1,15 @@
+# The `rust` sandbox of maintenance-rust: the Rust toolchain, cargo-audit and the Claude Code CLI.
+#   podman build -t caffeine-rust:1 ~/.caffeine/packs/maintenance-rust
+# caffeine runs it as your user (--userns=keep-id): the cargo home must be writable by anyone,
+# and HOME must point somewhere writable. Credentials never go in the image: the sandbox's
+# `env:` passes CLAUDE_CODE_OAUTH_TOKEN (from `claude setup-token`) at run time.
+FROM docker.io/library/rust:1-slim-bookworm
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates curl git nodejs npm \
+ && rm -rf /var/lib/apt/lists/*
+RUN cargo install --locked cargo-audit \
+ && npm install -g @anthropic-ai/claude-code \
+ && chmod -R a+rwX "$CARGO_HOME"
+
+ENV HOME=/tmp

@@ -1,0 +1,36 @@
+{
+  "action": "triggered",
+  "installation": { "uuid": "00000000-0000-4000-8000-000000000001" },
+  "data": {
+    "event": {
+      "event_id": "4f2a1c9be0d14b7e9a3c5d6e7f801234",
+      "issue_id": "1170820242",
+      "issue_url": "https://sentry.example.com/api/0/issues/1170820242/",
+      "url": "https://sentry.example.com/api/0/projects/example-org/shop/events/4f2a1c9be0d14b7e9a3c5d6e7f801234/",
+      "web_url": "https://sentry.example.com/organizations/example-org/issues/1170820242/events/4f2a1c9be0d14b7e9a3c5d6e7f801234/",
+      "title": "ZeroDivisionError: division by zero",
+      "culprit": "app.payments.refund in compute_refund",
+      "level": "error",
+      "platform": "python",
+      "datetime": "2026-12-14T09:12:44.000000Z",
+      "timestamp": 1797239564.0,
+      "tags": [["environment", "production"], ["release", "shop@1.4.2"]],
+      "exception": {
+        "values": [
+          {
+            "type": "ZeroDivisionError",
+            "value": "division by zero",
+            "stacktrace": {
+              "frames": [
+                { "filename": "app/api/orders.py", "abs_path": "/srv/shop/app/api/orders.py", "module": "app.api.orders", "function": "refund_order", "lineno": 88, "in_app": true, "context_line": "    amount = compute_refund(order, items)" },
+                { "filename": "app/payments/refund.py", "abs_path": "/srv/shop/app/payments/refund.py", "module": "app.payments.refund", "function": "compute_refund", "lineno": 42, "in_app": true, "context_line": "    share = order.total / len(items)" }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "triggered_rule": "New issue in production"
+  },
+  "actor": { "type": "application", "id": "sentry", "name": "Sentry" }
+}

@@ -1,0 +1,92 @@
+# ~/.caffeine/triggers.yaml for this example: alerts from Sentry, Datadog, Grafana and Cloudflare
+# start the `crash-fix` pipeline. Check it with `caffeine-event check`, try a body with
+# `caffeine-event test <trigger> --body events/<file>.json`.
+#
+# Each vendor proves its webhooks its own way (`auth:`), with the secret in `secret_env`:
+# - Sentry and Grafana sign the body (HMAC-SHA256, hex, in their own header).
+# - Datadog and Cloudflare do not sign: they send a shared secret in a header, compared as is.
+#   Anyone who learns it can send alerts: keep it long and random, and serve over TLS only.
+#
+# Resolved and recovered notifications pass the signature check and `filter:` drops them (202,
+# nothing runs). Each `key:` is the vendor's issue or alert id (caffeine-event puts the trigger's
+# name before it): a firing alert repeated by its vendor never starts a second run within
+# `dedup_for`.
+listen: 127.0.0.1:8787            # behind a reverse proxy or a tunnel that does TLS
+max_parallel: 1
+triggers:
+  # Sentry: an internal integration (Settings → Developer Settings → Custom Integrations), webhook
+  # URL https://<your host>/hooks/sentry, "Alert Rule Action" on, then an issue alert rule whose
+  # action sends to it. The Client Secret of the integration goes in $SENTRY_HOOK_SECRET.
+  - name: sentry
+    pipeline: crash-fix
+    targets: [project]
+    on: webhook
+    path: /hooks/sentry
+    secret_env: SENTRY_HOOK_SECRET
+    auth: { hmac: Sentry-Hook-Signature }       # hex HMAC-SHA256 of the body, no prefix
+    validate:
+      - has(body.action) && has(body.data)
+    # An issue alert (`event_alert`) carries the event and its stack trace. Issue updates
+    # (`resolved`, `assigned`…) have no `data.event`: they are not wanted.
+    filter: has(body.data.event) && body.action == "triggered"
+    key: body.data.event.issue_id
+    dedup_for: 7d
+    fields:
+      title: body.data.event.title
+      url: body.data.event.web_url
+
+  # Datadog: Integrations → Webhooks, URL https://<your host>/hooks/datadog, the payload and the
+  # custom header of README.md (the header holds $DATADOG_HOOK_SECRET). Then @webhook-<name> in a
+  # monitor's message.
+  - name: datadog
+    pipeline: crash-fix
+    targets: [project]
+    on: webhook
+    path: /hooks/datadog
+    secret_env: DATADOG_HOOK_SECRET
+    auth: { token: X-Caffeine-Token }           # no signature in Datadog: a shared secret
+    validate:
+      - has(body.alert_cycle_key) && has(body.transition)
+    filter: body.transition in ["Triggered", "Re-Triggered"]
+    key: body.alert_cycle_key                   # one alert, from trigger to recovery
+    dedup_for: 7d
+    fields:
+      title: body.title
+      url: body.link
+
+  # Grafana (12 or later): Alerting → Contact points → Webhook, URL https://<your host>/hooks/grafana,
+  # HMAC signature with the secret of $GRAFANA_HOOK_SECRET, the default header, and no timestamp
+  # header (with one, Grafana signs `timestamp:body`, which this check does not accept).
+  - name: grafana
+    pipeline: crash-fix
+    targets: [project]
+    on: webhook
+    path: /hooks/grafana
+    secret_env: GRAFANA_HOOK_SECRET
+    auth: { hmac: X-Grafana-Alerting-Signature }
+    validate:
+      - has(body.alerts) && size(body.alerts) > 0 && has(body.status)
+    filter: body.status == "firing"
+    key: body.alerts.filter(a, a.status == "firing")[0].fingerprint
+    dedup_for: 7d
+    fields:
+      title: body.commonLabels.alertname
+      url: body.alerts[0].generatorURL
+
+  # Cloudflare: Notifications → Destinations → Webhooks, URL https://<your host>/hooks/cloudflare
+  # (port 443: Cloudflare only sends to 80 or 443), the secret of $CLOUDFLARE_HOOK_SECRET.
+  # Cloudflare echoes it in `cf-webhook-auth`.
+  - name: cloudflare
+    pipeline: crash-fix
+    targets: [project]
+    on: webhook
+    path: /hooks/cloudflare
+    secret_env: CLOUDFLARE_HOOK_SECRET
+    auth: { token: cf-webhook-auth }            # no signature in Cloudflare: a shared secret
+    validate:
+      - has(body.name) && has(body.ts)
+    filter: '!(has(body.alert_event) && body.alert_event == "ALERT_STATE_EVENT_END")'
+    key: 'has(body.alert_correlation_id) ? body.alert_correlation_id : body.name + ":" + string(body.ts)'
+    dedup_for: 7d
+    fields:
+      title: body.name

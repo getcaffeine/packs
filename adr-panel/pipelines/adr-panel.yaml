@@ -1,0 +1,41 @@
+# Writes an architecture decision record (docs/adr/) for one question, after asking a panel of
+# three points of view: security, operations and the maintainer. The agent that writes the
+# record gets their weighted opinions; the weighted stance decides whether a pull request opens.
+#
+# Target context (workspace.yaml):
+#   question: "Should sessions move from server-side cookies to JWT?"
+description: "An ADR for one decision, after a security, an operations and a maintainer persona gave their opinion"
+branch_prefix: caffeine/adr
+max_budget_usd: 2
+allowed_tools: [Read, Grep, Glob, Write]
+
+steps:
+  - name: 00-question             # an unknown {{name}} stays as written: check the context here
+    if: '!context.question'
+    run: echo "set context.question for this target in workspace.yaml" && exit 1
+
+  - name: 01-facts                # what the personas and the writer read: no model, no cost
+    run: |
+      mkdir -p docs/adr
+      { echo "# Repository facts"; echo; echo "## Recent commits"; git log --oneline -20;
+        echo; echo "## Top-level files"; ls; echo; echo "## Existing ADRs"; ls docs/adr; } > .agent/FACTS.md
+
+  - name: 02-write
+    prompt: prompts/adr-panel/write.md
+    model: smart
+    panel:
+      ask: prompts/adr-panel/ask.md
+      inputs: [.agent/FACTS.md]
+      personas:
+        - security
+        - { name: operations, weight: 2 }   # the team runs it at night: their word counts double
+        - maintainer
+    verify: test "$(git status --porcelain docs/adr | wc -l)" -ge 1
+
+  - name: 03-review               # a fresh reviewer checks the record against the repository
+    review: true
+    model: mid
+
+  - name: 04-pr                   # a panel clearly against: no pull request, the ADR stays in the run's logs
+    if: vars.panel_score > -0.5
+    run: 'caffeine pr --title "ADR: {{question}}"'

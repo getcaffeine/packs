@@ -1,0 +1,4 @@
+name: techdoc
+version: 1.0.0
+description: Writes or updates docs/techdoc/ from the code with the team-techdoc skill, as a pull request
+keywords: [documentation, skills]

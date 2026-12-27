@@ -1,0 +1,58 @@
+# From a production alert to a pull request: the crash is reproduced as a failing test, then
+# fixed, then reviewed. Nothing is merged without you.
+#
+# Started by caffeine-event: copy triggers.yaml from this pack into ~/.caffeine/ (Sentry,
+# Datadog, Grafana and Cloudflare; see README.md). By hand:
+#   caffeine run crash-fix project --event event.json
+#
+# How a run goes:
+# - 01: a script turns the alert into .agent/INCIDENT.md. An alert without a stack trace, or whose
+#   stack trace names no file of the repository, ends here as a skipped run: free, no agent.
+# - 02: an agent writes a test that fails the way the alert says. verify: checks/red.sh runs it
+#   and must see it fail on the code as it is; then the test is locked.
+# - 03: an agent fixes the code. verify: checks/green.sh, the locked test passes, untouched, and
+#   the repository's own checks (`check_cmd`) pass.
+# - 04: a reviewer from another model checks that the test is the alert's crash and the fix its
+#   cause.
+# - 99: a pull request, never merged by caffeine: it waits in the inbox (`caffeine inbox`).
+#
+# The alert is untrusted text: it reaches the agents as a file to read, and the scripts with jq.
+# It is never in a command or a {{template}}.
+#
+# Target (workspace.yaml): a git target listing this pipeline, with
+#   context: { check_cmd: "cargo clippy --all-targets -- -D warnings && cargo test -q" }
+description: "Reproduce a production crash as a failing test, fix it, review it, as a pull request"
+branch_prefix: caffeine/crash-fix
+max_budget_usd: 3
+
+steps:
+  - name: 01-incident             # no stack trace, or not this code: stop, free (exit 78)
+    run: sh {{pack}}/checks/incident.sh
+
+  - name: 02-reproduce
+    prompt: prompts/crash-fix/reproduce.md
+    model: smart
+    attempts: 2
+    max_turns: 60
+    allowed_tools: [Read, Write, Edit, Grep, Glob, Bash]   # it runs the test it writes
+    verify: sh {{pack}}/checks/red.sh
+
+  - name: 03-fix
+    prompt: prompts/crash-fix/fix.md
+    model: smart
+    attempts: 2
+    max_turns: 60
+    allowed_tools: [Read, Write, Edit, Grep, Glob, Bash]
+    verify: sh {{pack}}/checks/green.sh "{{check_cmd}}"
+
+  - name: 04-review               # another model: the alert's crash, and its cause
+    review: prompts/crash-fix/review.md
+    model: mid
+    inputs: [.agent/INCIDENT.md, .agent/RED.md, .agent/GREEN.md]
+
+  - name: 98-report               # the proof goes into the pull request's body
+    run: sh {{pack}}/checks/report.sh
+
+  - name: 99-pr                   # no --auto-merge: it waits in the inbox
+    run: 'caffeine pr --title "crash-fix: {{vars.incident}}"'
+    sandbox: none

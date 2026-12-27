@@ -1,0 +1,34 @@
+# Proposes wording fixes for a static or small web site, and applies only what you approve.
+# Tested end to end: gate -> smoke baseline -> agent proposal (with a pack-local skill) -> checks -> inbox -> approve -> apply.
+#
+# Target context (workspace.yaml):
+#   product_desc: "the website of a small bakery"
+#   smoke_start: "python3 -m http.server 18731 --bind 127.0.0.1"   # how to start the site
+#   smoke_url: "http://127.0.0.1:18731"
+#   smoke_routes: "/ /about.html"
+description: "Propose copy fixes for a site; apply only what is approved"
+actions: { allowed: [edit_copy], max: 5 }
+
+steps:
+  - name: 01-gate                 # nothing new since the last run: stop, free
+    run: caffeine gate changed --cmd "git log -1 --format=%H" --key head
+
+  - name: 02-smoke-before         # record how the site answers before anything changes
+    run: caffeine check smoke --save --start "{{smoke_start}}" --url {{smoke_url}} --wait 30 {{smoke_routes}}
+
+  - name: 03-propose              # the agent only reads, and writes a proposal
+    prompt: prompts/site-care/propose.md
+    model: cheap
+    max_turns: 12
+    timeout: 300
+    allowed_tools: [Read, Glob, Write]
+    skills: [copy-style]          # skills/copy-style/SKILL.md, shipped with this pack
+    verify: caffeine check actions && caffeine scope '.agent/**'
+
+  - name: 04-links                # report broken links, without failing the run
+    run: caffeine check urls README.md || true
+
+apply:
+  - name: apply                   # a script applies exactly what was approved
+    run: python3 {{pack}}/checks/apply_edits.py
+    verify: caffeine scope '*.html' && caffeine check smoke --save --status-only --start "{{smoke_start}}" --url {{smoke_url}} --wait 30 {{smoke_routes}}

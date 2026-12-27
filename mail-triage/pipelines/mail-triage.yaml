@@ -1,0 +1,29 @@
+# Sorts new emails and drafts replies, through your claude.ai Gmail connector. It never sends:
+# the agent proposes, you approve, and the apply step only labels threads and saves drafts.
+#
+# Before the first run, check the exact tool names your connector exposes:
+#   a step with `allowed_tools: [Write, ToolSearch]` asking the agent to list the
+#   `mcp__claude_ai_Gmail__*` tools without calling them (see https://doc.getcaffeine.dev/docs/inbox).
+#
+# Target (workspace.yaml): a target with neither `git` nor `dir`, listing this pipeline.
+description: "Triage new emails into labels and draft replies; nothing is sent"
+claude_connectors: true
+actions: { allowed: [label, draft_reply], max: 30 }
+
+steps:
+  - name: 01-triage
+    prompt: prompts/mail-triage/triage.md
+    model: cheap
+    max_turns: 30
+    timeout: 900
+    allowed_tools: [Write, ToolSearch,
+                    mcp__claude_ai_Gmail__search_threads, mcp__claude_ai_Gmail__get_thread,
+                    mcp__claude_ai_Gmail__list_labels]
+    verify: caffeine check actions
+
+apply:
+  - name: apply
+    prompt: prompts/mail-triage/apply.md
+    model: cheap
+    max_turns: 40
+    allowed_tools: [Read, ToolSearch, mcp__claude_ai_Gmail__label_thread, mcp__claude_ai_Gmail__create_draft]

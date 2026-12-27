@@ -1,0 +1,34 @@
+{
+  "receiver": "caffeine",
+  "status": "firing",
+  "orgId": 1,
+  "alerts": [
+    {
+      "status": "firing",
+      "labels": { "alertname": "WorkerPanics", "grafana_folder": "Backend", "service": "importer" },
+      "annotations": {
+        "summary": "The importer panics on some rows",
+        "description": "thread 'importer' panicked at src/import/csv.rs:57:31:\nindex out of bounds: the len is 3 but the index is 3"
+      },
+      "startsAt": "2026-12-14T09:10:00Z",
+      "endsAt": "0001-01-01T00:00:00Z",
+      "generatorURL": "https://grafana.example.com/alerting/grafana/d3f0a1b2/view",
+      "fingerprint": "c6eadffa33fcdf37",
+      "silenceURL": "https://grafana.example.com/alerting/silence/new?alertmanager=grafana",
+      "dashboardURL": "",
+      "panelURL": "",
+      "values": { "A": 4, "C": 1 },
+      "valueString": "[ var='A' labels={service=importer} value=4 ]"
+    }
+  ],
+  "groupLabels": { "alertname": "WorkerPanics" },
+  "commonLabels": { "alertname": "WorkerPanics", "grafana_folder": "Backend", "service": "importer" },
+  "commonAnnotations": { "summary": "The importer panics on some rows" },
+  "externalURL": "https://grafana.example.com/",
+  "version": "1",
+  "groupKey": "{}/{}:{alertname=\"WorkerPanics\"}",
+  "truncatedAlerts": 0,
+  "title": "[FIRING:1] WorkerPanics Backend (importer)",
+  "state": "alerting",
+  "message": "**Firing**\n\nValue: A=4, C=1\nLabels:\n - alertname = WorkerPanics\n"
+}
