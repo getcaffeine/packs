@@ -95,3 +95,7 @@ See [Automation](https://doc.getcaffeine.dev/docs/automation) and the [observabi
 ## techdoc needs a skill
 
 `techdoc` loads a skill named `team-techdoc`, which this repository does not ship. Its pipeline does not load until that skill is found, either in `~/.caffeine/skills/team-techdoc/` or through the resolver set by `skills.resolver` in `config.yaml`. The pipeline expects the skill to hold `SKILL.md`, `page-templates.md`, `diagrams.md`, `checks.md` and `scripts/techdoc.py` (`check` and `merge` commands). Without it, read this pack as an example.
+
+## License
+
+[MIT](LICENSE), for the packs in this repository. caffeine itself is not covered by it.
