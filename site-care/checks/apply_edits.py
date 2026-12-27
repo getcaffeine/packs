@@ -4,7 +4,7 @@ acts = json.loads(pathlib.Path(".agent/ACTIONS.json").read_text())["actions"]
 for a in acts:
     d = a["data"]; p = pathlib.Path(d["file"])
     full = p.resolve()                       # follows symlinks and ..
-    if not full.is_relative_to(root) or ".git" in full.relative_to(root).parts:
+    if not full.is_relative_to(root) or ".git" in str(full.relative_to(root)).lower().split("/"):  # .GIT too: macOS ignores case
         sys.exit(f"{a['id']}: {p} is outside the repository")
     t = p.read_text()
     if d["find"] not in t:
