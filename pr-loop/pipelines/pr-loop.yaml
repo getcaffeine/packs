@@ -1,0 +1,32 @@
+# Another round on a pull request: a review or a failing check comes back to an agent, whose
+# commit goes on the same branch and the same pull request. Nothing is merged without you.
+#
+# Started by caffeine-event: copy triggers.yaml from this pack into ~/.caffeine/ (see
+# https://doc.getcaffeine.dev/docs/automation, Another round on a pull request). By hand:
+#   caffeine run pr-loop project --event event.json --event-branch branch
+#
+# The reviews, the checks' output and the logs are text from outside: they reach the agent as
+# files to read, never in a command or a {{template}}.
+#
+# Target (workspace.yaml): the git target of the pull requests' repository, listing this pipeline, with
+#   context: { check_cmd: "cargo clippy --all-targets -- -D warnings && cargo test -q" }
+description: "Answer a review or fix the failing checks of a pull request, on its own branch"
+max_budget_usd: 2
+
+steps:
+  - name: 01-logs                 # what the failing GitHub Actions jobs printed, in .agent/CHECKS.log
+    if: event.kind == "github.checks"
+    run: sh {{pack}}/checks/logs.sh
+    sandbox: none                 # reads them with your gh login
+
+  - name: 02-fix
+    prompt: prompts/pr-loop/fix.md
+    model: smart
+    attempts: 2
+    max_turns: 60
+    allowed_tools: [Read, Write, Edit, Grep, Glob, Bash]   # it runs the repository's checks
+    verify: "{{check_cmd}}"
+
+  - name: 99-pr                   # pushes without --force; .agent/REPORT.md becomes a comment
+    run: caffeine pr
+    sandbox: none

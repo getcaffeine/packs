@@ -1,0 +1,30 @@
+# ~/.caffeine/triggers.yaml for this example. Check it with `caffeine-event check`.
+max_parallel: 1
+triggers:
+  # A review, or comments on the code, by someone who can push to the repository.
+  - name: pr-reviews
+    pipeline: pr-loop
+    targets: [project]                  # one: the git target of `repo`
+    on: github.review
+    repo: owner/name
+    # The pull requests caffeine opened. Without it: every pull request of the repository, your
+    # colleagues' too.
+    filter: event.branch.startsWith("caffeine/")
+    group_window: 5m                    # comments written one by one make one round
+    max_rounds: 3                       # per pull request, reviews and checks together
+
+  # Its checks are all finished, and one failed.
+  - name: pr-checks
+    pipeline: pr-loop
+    targets: [project]
+    on: github.checks
+    repo: owner/name
+    filter: event.branch.startsWith("caffeine/")
+    max_rounds: 3
+
+  # The same, received as GitHub webhooks instead of polled every 5 minutes: add to each trigger
+  #   webhook: true
+  #   path: /hooks/github-reviews       # another one for the checks
+  #   secret_env: GITHUB_HOOK_SECRET
+  # GitHub events: "Pull request reviews" and "Pull request review comments"; "Check suites".
+# listen: 127.0.0.1:8787

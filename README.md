@@ -12,12 +12,13 @@ They hold no personal data. What is yours (target names, URLs, descriptions) goe
 | [mail-triage](mail-triage) | Sorts new emails and drafts replies through your claude.ai Gmail connector; never sends | `claude_connectors`, read-only proposing step, `actions.allowed`, apply with an agent |
 | [maintenance-rust](maintenance-rust) | Dependency and security updates of a Rust web app, as a pull request | `gate cargo`, smoke test before/after, `cheap` role with `smart` fallback, `caffeine pr`, an optional `sandbox:` with its `Containerfile` |
 | [observability](observability) | Turns Sentry, Datadog, Grafana and Cloudflare alerts into a failing test, a fix and a pull request; alerts it cannot act on stop for free. Its pipeline is named `crash-fix` | webhook triggers with each vendor's `auth:`, sample bodies in `events/`, exit 78 as a gate, a `verify:` that proves the test fails before the fix and passes after, `.agent/ASK.md` when it cannot reproduce |
+| [pr-loop](pr-loop) | Answers a review or fixes the failing checks of a pull request, on its own branch | `github.review` and `github.checks` triggers, `max_rounds`, `--event-branch`, failing jobs' logs read by a script, `.agent/REPORT.md` as a comment |
 | [site-care](site-care) | Proposes wording fixes for a small site, applies only what you approve | gate, smoke test, proposal, a pack-local skill, inbox, `approve`, a script as apply step |
 | [techdoc](techdoc) | Writes or updates `docs/techdoc/` from the code, as a pull request. **Needs a skill that is not in this repository**, see [below](#techdoc-needs-a-skill) | an external skill, scripts for what needs no judgment, a plan then one agent per group of components (`foreach` over `vars`), `{{skill.NAME}}` in `verify`, a review step with `fix:` |
 
 ## Install one
 
-You need caffeine 1.7.0 or later ([Getting started](https://doc.getcaffeine.dev/docs/getting-started)) and a home made by `caffeine init`.
+You need caffeine 1.7.0 or later, 1.8.0 for `pr-loop` ([Getting started](https://doc.getcaffeine.dev/docs/getting-started)) and a home made by `caffeine init`.
 
 ```bash
 caffeine pack add https://github.com/getcaffeine/packs --subdir site-care
@@ -64,6 +65,7 @@ caffeine run site-care my-site -n
 | `mail-triage` | neither `git` nor `dir` | none | `cheap` |
 | `maintenance-rust` | git | `product_desc`, `smoke_start`, `smoke_url`, `smoke_routes` | `cheap`, `smart` |
 | `crash-fix` (pack `observability`) | git | `check_cmd` | `mid`, `smart` |
+| `pr-loop` | git | `check_cmd` | `smart` |
 | `site-care` | git | `product_desc`, `smoke_start`, `smoke_url`, `smoke_routes` | `cheap` |
 | `techdoc` | git | none required (optional `check_*` keys) | `cheap`, `mid` |
 
@@ -84,7 +86,7 @@ See [Configuration](https://doc.getcaffeine.dev/docs/configuration).
 
 ## Triggers
 
-`issue-triage` and `observability` ship a `triggers.yaml` for `caffeine-event`. A pack never installs configuration, so copy it yourself, or merge it into yours, then set your own repository and target names:
+`issue-triage`, `observability` and `pr-loop` ship a `triggers.yaml` for `caffeine-event`. A pack never installs configuration, so copy it yourself, or merge it into yours, then set your own repository and target names:
 
 ```bash
 cp ~/.caffeine/packs/issue-triage/triggers.yaml ~/.caffeine/triggers.yaml
